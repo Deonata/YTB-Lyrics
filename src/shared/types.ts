@@ -67,6 +67,8 @@ export interface LyricWord {
 export interface LyricLine {
   time: number;
   text: string;
+  /** Transcription rōmaji (mode « Original + Rōmaji » pour le japonais). */
+  romaji?: string;
   /**
    * Mots horodatés. Fournis par la source (yrc, LRC « enhanced ») ou, avant
    * l'envoi à la PiP, estimés à partir de la ligne : `estimated` les distingue.
@@ -131,6 +133,8 @@ export type FrameStyle =
 
 export type WinterIntensity = 'douce' | 'normale' | 'tempete';
 
+export type RomajiMode = 'off' | 'replace' | 'both';
+
 export interface PipSettings {
   // Apparence
   opacity: number;
@@ -149,6 +153,8 @@ export interface PipSettings {
   textGlow: boolean;
   /** Intensité des flocons quand le cadre `neige` (thème Hiver) est actif. */
   snowIntensity: WinterIntensity;
+  /** Conversion des paroles japonaises en rōmaji. */
+  romajiMode: RomajiMode;
 
   // Éléments visibles. Les boutons ⚙ et ✕ ne sont volontairement pas masquables :
   // ils sont le seul chemin de retour vers les réglages depuis la fenêtre.

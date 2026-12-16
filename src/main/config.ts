@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FrameStyle, TextAlign, WinterIntensity } from '../shared/types';
+import type { FrameStyle, RomajiMode, TextAlign, WinterIntensity } from '../shared/types';
 
 export interface PipBounds {
   x?: number;
@@ -49,6 +49,7 @@ export interface Config {
   frameStyle: FrameStyle;
   textGlow: boolean;
   snowIntensity: WinterIntensity;
+  romajiMode: RomajiMode;
 
   // Éléments visibles
   showControls: boolean;
@@ -122,6 +123,7 @@ const DEFAULTS: Config = {
   syncKey: 's',
   autoCalibrate: true,
   calibrationHistory: [],
+  romajiMode: 'off',
 
   offsetMs: 0,
   trackOffsets: {},

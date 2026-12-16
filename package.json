@@ -1,6 +1,6 @@
 {
   "name": "ytm-lyrics-pip",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Paroles synchronisées mot par mot en Picture-in-Picture pour YouTube Music (YTMDesktop, Pear Desktop) et Spotify",
   "main": "dist/main/index.js",
   "author": "MRbab",
@@ -21,6 +21,7 @@
     "dist": "npm run build && electron-builder"
   },
   "dependencies": {
+    "kuromoji": "^0.1.2",
     "socket.io-client": "^4.8.1",
     "ws": "^8.21.3"
   },
@@ -43,16 +44,23 @@
       "assets/**/*",
       "package.json"
     ],
+    "asarUnpack": [
+      "node_modules/kuromoji/dict/**"
+    ],
     "win": {
       "icon": "assets/icon.png",
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },

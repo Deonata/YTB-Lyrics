@@ -765,6 +765,21 @@ body {
   letter-spacing: 0.06em;
 }
 
+.line .romaji {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.52em;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  color: rgba(var(--fg), calc(var(--dim-opacity) * 0.95));
+  text-shadow: none;
+}
+
+.line.active .romaji {
+  color: rgba(var(--fg), 0.78);
+}
+
 /* Paroles non synchronisées : pas de ligne courante, tout est lisible. */
 #lines.plain .line {
   font-size: calc(var(--font-size) * 0.72);

@@ -15,6 +15,7 @@ import {
 
 export { parseLrc, parseYrc, parsePlain } from './lrc';
 export { timeWords } from './words';
+export { applyRomaji } from './romaji';
 export { cleanArtist, cleanTitle, isCoverTitle, parseCoverTitle } from './match';
 
 /** Durée de vie d'un « pas de paroles » en cache, pour ne pas marteler les sources. */

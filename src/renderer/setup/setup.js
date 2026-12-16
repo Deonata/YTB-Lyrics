@@ -50,7 +50,7 @@ const RANGES = {
   offsetMs: { parse: Number, format: (v) => `${v > 0 ? '+' : ''}${v} ms` },
   autoHideDelaySeconds: { parse: Number, format: (v) => `${v} s` },
 };
-const SELECTS = ['fontFamily', 'textAlign', 'snowIntensity'];
+const SELECTS = ['fontFamily', 'textAlign', 'snowIntensity', 'romajiMode'];
 const COLORS = ['accentColor', 'textColor', 'backgroundColor'];
 const CHECKS = [
   'showTitle',

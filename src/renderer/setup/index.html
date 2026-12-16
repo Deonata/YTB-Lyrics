@@ -255,7 +255,22 @@
 
       <!-- ------------------------------------------------------------ -->
       <section id="p-paroles" class="panel">
-        <h2>Paroles</h2>
+        <h2>Japonais → Rōmaji</h2>
+        <div class="row">
+          <label for="romajiMode">Affichage japonais</label>
+          <select id="romajiMode">
+            <option value="off">Original uniquement</option>
+            <option value="replace">Rōmaji uniquement</option>
+            <option value="both">Original + Rōmaji en dessous</option>
+          </select>
+        </div>
+        <p class="hint">
+          Convertit automatiquement les paroles japonaises (kanji, hiragana et katakana) en
+          rōmaji 100&nbsp;% hors-ligne, en conservant le remplissage karaoké mot par mot.
+          Sans effet sur les autres langues.
+        </p>
+
+        <h2 class="spaced">Sources et cache</h2>
         <p class="hint">
           Les paroles viennent de <strong>LRCLIB</strong>, avec <strong>NetEase</strong> en
           appoint — nettement meilleur sur le japonais, le coréen et le chinois, et parfois

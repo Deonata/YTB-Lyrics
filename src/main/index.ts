@@ -10,7 +10,7 @@ import {
 } from './config';
 import { decideAutoHide } from './autohide';
 import { calibrate } from './calibration';
-import { clearLyricsCache, getLyrics, pruneCache, timeWords } from './lyrics';
+import { applyRomaji, clearLyricsCache, getLyrics, pruneCache, timeWords } from './lyrics';
 import { FRAME_STYLES, THEMES } from '../shared/themes';
 import { CompanionError, YtmdClient } from './ytmd';
 import { PearSource } from './players/pear';
@@ -63,6 +63,17 @@ let hideTimer: NodeJS.Timeout | null = null;
 /** Dernier état poussé au renderer PiP, rejoué quand la fenêtre (ré)apparaît. */
 let currentVideoId: string | null = null;
 let lastTrackPayload: unknown = null;
+let lastRawTrack: {
+  meta: {
+    videoId: string;
+    title: string;
+    author: string;
+    album: string | null;
+    thumbnail: string | null;
+    durationSeconds: number;
+  };
+  lyrics: LyricsResult;
+} | null = null;
 let lastSync: SyncPayload | null = null;
 let lastStatus: ConnectionStatus = { state: 'disconnected' };
 
@@ -83,6 +94,7 @@ function pipSettings(): PipSettings {
     frameStyle: c.frameStyle,
     textGlow: c.textGlow,
     snowIntensity: c.snowIntensity,
+    romajiMode: c.romajiMode,
     showControls: c.showControls,
     showOffset: c.showOffset,
     showTitle: c.showTitle,
@@ -188,9 +200,39 @@ function updateAutoHide(playing: boolean): void {
   }, delaySeconds * 1000);
 }
 
-// ---------------------------------------------------------------------------
-// Orchestration de l'état lecteur
-// ---------------------------------------------------------------------------
+async function prepareAndSendLyrics(
+  meta: {
+    videoId: string;
+    title: string;
+    author: string;
+    album: string | null;
+    thumbnail: string | null;
+    durationSeconds: number;
+  },
+  lyrics: LyricsResult,
+): Promise<void> {
+  const mode = getConfig().romajiMode;
+  const convertedLines =
+    lyrics.kind !== 'none' ? await applyRomaji(lyrics.lines, mode) : lyrics.lines;
+  // Le morceau a pu changer pendant le chargement du dictionnaire kuromoji.
+  if (currentVideoId !== meta.videoId) return;
+
+  const timed =
+    lyrics.kind === 'synced'
+      ? { ...lyrics, lines: timeWords(convertedLines, meta.durationSeconds) }
+      : { ...lyrics, lines: convertedLines };
+
+  const payload = {
+    videoId: meta.videoId,
+    title: meta.title,
+    author: meta.author,
+    album: meta.album,
+    thumbnail: meta.thumbnail,
+    lyrics: timed,
+  };
+  lastTrackPayload = payload;
+  sendToPip('pip:track', payload);
+}
 
 async function handleState(now: NowPlaying): Promise<void> {
   const sync: SyncPayload = {
@@ -215,6 +257,7 @@ async function handleState(now: NowPlaying): Promise<void> {
       currentVideoId = null;
       noLyricsMatch = false;
       lastTrackPayload = null;
+      lastRawTrack = null;
       sendToPip('pip:track', {
         videoId: null,
         title: '',
@@ -265,15 +308,20 @@ async function handleState(now: NowPlaying): Promise<void> {
   // Le morceau a pu changer pendant la requête réseau : on jette le résultat périmé.
   if (currentVideoId !== now.id) return;
 
-  // Horodatage au mot fait à l'envoi et non à la mise en cache : une meilleure
-  // estimation profite ainsi aussi aux paroles déjà enregistrées.
-  const timed =
-    lyrics.kind === 'synced'
-      ? { ...lyrics, lines: timeWords(lyrics.lines, now.durationSeconds) }
-      : lyrics;
-  const payload = { ...pending, lyrics: timed };
-  lastTrackPayload = payload;
-  sendToPip('pip:track', payload);
+  const meta = {
+    videoId: now.id,
+    title: now.title,
+    author: now.artist,
+    album: now.album,
+    thumbnail: now.thumbnail,
+    durationSeconds: now.durationSeconds,
+  };
+  lastRawTrack = { meta, lyrics };
+
+  // Conversion rōmaji + horodatage au mot faits à l'envoi et non en cache :
+  // changer le mode rōmaji ou l'estimation profite immédiatement au cache.
+  await prepareAndSendLyrics(meta, lyrics);
+  if (currentVideoId !== now.id) return;
 
   // Aucune correspondance trouvée : on laisse le message visible 5 s puis on escamote.
   noLyricsMatch = lyrics.kind === 'none';
@@ -600,6 +648,9 @@ function registerIpc(): void {
     // Désactiver l'escamotage doit ramener la fenêtre tout de suite, sans quoi
     // le réglage n'aurait d'effet qu'à la prochaine lecture.
     if (key === 'autoHideWhenPaused' && !value) cancelAutoHide();
+    if (key === 'romajiMode' && lastRawTrack && lastRawTrack.meta.videoId === currentVideoId) {
+      void prepareAndSendLyrics(lastRawTrack.meta, lastRawTrack.lyrics);
+    }
     broadcastSettings();
     buildTrayMenu();
   });

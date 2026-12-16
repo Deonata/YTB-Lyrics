@@ -152,6 +152,13 @@ function buildLine(line) {
     }
   }
 
+  if (line.romaji) {
+    const sub = document.createElement('span');
+    sub.className = 'romaji';
+    sub.textContent = line.romaji;
+    p.appendChild(sub);
+  }
+
   return { p, spans };
 }
 
