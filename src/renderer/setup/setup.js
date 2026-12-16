@@ -20,6 +20,7 @@ const els = {
   pipVisible: $('pipVisible'),
   themeGrid: $('theme-grid'),
   frameGrid: $('frame-grid'),
+  snowIntensityRow: $('snow-intensity-row'),
   syncKey: $('syncKey'),
   syncKeyBtn: $('btn-syncKey'),
   calibState: $('calib-state'),
@@ -49,7 +50,7 @@ const RANGES = {
   offsetMs: { parse: Number, format: (v) => `${v > 0 ? '+' : ''}${v} ms` },
   autoHideDelaySeconds: { parse: Number, format: (v) => `${v} s` },
 };
-const SELECTS = ['fontFamily', 'textAlign'];
+const SELECTS = ['fontFamily', 'textAlign', 'snowIntensity'];
 const COLORS = ['accentColor', 'textColor', 'backgroundColor'];
 const CHECKS = [
   'showTitle',
@@ -164,8 +165,43 @@ function buildThemeCard(theme) {
 
   const preview = document.createElement('div');
   preview.className = 'card-preview';
-  preview.style.background = settings.backgroundColor;
+  preview.style.backgroundColor = settings.backgroundColor;
   preview.style.fontFamily = settings.fontFamily;
+  if (settings.frameStyle === 'neige') {
+    preview.style.boxShadow = 'inset 0 0 18px -4px rgba(186, 230, 253, 0.5)';
+    preview.style.backgroundImage =
+      'radial-gradient(2.5px 2.5px at 18% 22%, #fff 60%, transparent 65%),radial-gradient(3px 3px at 78% 28%, #e0f2fe 60%, transparent 65%),radial-gradient(2px 2px at 56% 74%, #bae6fd 60%, transparent 65%),radial-gradient(ellipse 65% 8px at 35% 0%, rgba(240,249,255,.45), transparent 75%)';
+  } else if (settings.frameStyle === 'petales') {
+    preview.style.boxShadow = `inset 0 0 18px -6px ${settings.accentColor}`;
+    preview.style.backgroundImage = `radial-gradient(ellipse 65% 55% at 95% 0%, rgba(255,126,182,.26), transparent 70%),radial-gradient(4px 3px at 22% 24%, ${settings.accentColor} 65%, transparent 72%),radial-gradient(4px 3px at 78% 66%, #ffd1e6 65%, transparent 72%),radial-gradient(3.5px 2.5px at 84% 22%, ${settings.accentColor} 65%, transparent 72%)`;
+  } else if (settings.frameStyle === 'givre') {
+    preview.style.boxShadow = 'inset 0 0 16px -4px rgba(186, 230, 253, 0.45)';
+    preview.style.backgroundImage =
+      'radial-gradient(ellipse 65% 45% at 0% 0%, rgba(224,242,254,.24), transparent 70%)';
+  } else if (settings.frameStyle === 'aurore') {
+    preview.style.backgroundImage =
+      'linear-gradient(180deg, rgba(52, 211, 153, 0.34), rgba(56, 189, 248, 0.16) 42%, transparent 75%)';
+  } else if (settings.frameStyle === 'etoiles') {
+    preview.style.backgroundImage =
+      'radial-gradient(2px 2px at 14% 20%, #fff 70%, transparent 75%),radial-gradient(2px 2px at 82% 22%, #93c5fd 70%, transparent 75%),radial-gradient(2px 2px at 72% 80%, #fff 70%, transparent 75%)';
+  } else if (settings.frameStyle === 'lueur' || settings.frameStyle === 'lueur-pulse') {
+    preview.style.boxShadow = `inset 0 0 18px -5px ${settings.accentColor}`;
+  } else if (settings.frameStyle === 'coins') {
+    preview.style.backgroundImage = `linear-gradient(${settings.accentColor},${settings.accentColor}),linear-gradient(${settings.accentColor},${settings.accentColor}),linear-gradient(#00e5ff,#00e5ff),linear-gradient(#00e5ff,#00e5ff)`;
+    preview.style.backgroundRepeat = 'no-repeat';
+    preview.style.backgroundSize = '10px 2px, 2px 10px, 10px 2px, 2px 10px';
+    preview.style.backgroundPosition = '5px 5px, 5px 5px, calc(100% - 5px) calc(100% - 5px), calc(100% - 5px) calc(100% - 5px)';
+  } else if (settings.frameStyle === 'scanlines') {
+    preview.style.backgroundImage =
+      'repeating-linear-gradient(rgba(0,0,0,0) 0 2px, rgba(0,0,0,.22) 2px 3px)';
+  } else if (settings.frameStyle === 'ruban') {
+    preview.style.backgroundImage = `linear-gradient(90deg, ${settings.accentColor}, transparent 75%)`;
+    preview.style.backgroundRepeat = 'no-repeat';
+    preview.style.backgroundSize = '100% 3px';
+    preview.style.backgroundPosition = 'top';
+  } else if (settings.frameStyle === 'double') {
+    preview.style.boxShadow = `inset 0 0 0 3px ${settings.backgroundColor}, inset 0 0 0 4px rgba(224, 161, 82, 0.4)`;
+  }
 
   // Une ligne à l'accent (celle qui est chantée), deux en couleur de texte atténuée.
   const widths = ['62%', '88%', '48%'];
@@ -175,6 +211,9 @@ function buildThemeCard(theme) {
     line.style.width = width;
     line.style.background = i === 1 ? settings.accentColor : settings.textColor;
     line.style.opacity = i === 1 ? '1' : String(settings.dimOpacity + 0.12);
+    if (i === 1 && settings.textGlow) {
+      line.style.boxShadow = `0 0 8px ${settings.accentColor}`;
+    }
     if (settings.textAlign === 'center') line.style.margin = '0 auto';
     if (settings.textAlign === 'right') line.style.marginLeft = 'auto';
     preview.appendChild(line);
@@ -185,6 +224,26 @@ function buildThemeCard(theme) {
   const name = document.createElement('span');
   name.textContent = theme.name;
   foot.appendChild(name);
+  if (settings.frameStyle === 'neige') {
+    const tag = document.createElement('span');
+    tag.className = 'card-tag winter';
+    tag.textContent = '❄ hiver';
+    foot.appendChild(tag);
+  } else if (settings.frameStyle === 'petales') {
+    const tag = document.createElement('span');
+    tag.className = 'card-tag sakura';
+    tag.textContent = '✿ pétales';
+    foot.appendChild(tag);
+  } else if (
+    settings.frameStyle === 'aurore' ||
+    settings.frameStyle === 'etoiles' ||
+    settings.frameStyle === 'lueur-pulse'
+  ) {
+    const tag = document.createElement('span');
+    tag.className = 'card-tag anim';
+    tag.textContent = 'animé';
+    foot.appendChild(tag);
+  }
 
   card.append(preview, foot);
   card.addEventListener('click', async () => {
@@ -246,6 +305,40 @@ function buildFrameCard(frame) {
     box.style.border = '1px solid rgba(255,255,255,.1)';
     box.style.backgroundImage = `radial-gradient(5px 5px at 22% 30%, ${accent} 60%, transparent 62%),radial-gradient(5px 5px at 58% 62%, ${accent} 60%, transparent 62%),radial-gradient(5px 5px at 80% 24%, ${accent} 60%, transparent 62%)`;
   }
+  if (frame.id === 'givre') {
+    box.style.border = '1px solid rgba(186,230,253,.55)';
+    box.style.boxShadow = 'inset 0 0 12px -2px rgba(186,230,253,.45)';
+    box.style.backgroundImage =
+      'radial-gradient(ellipse 60% 40% at 0% 0%, rgba(224,242,254,.28), transparent 70%)';
+  }
+  if (frame.id === 'degrade') {
+    box.style.border = '2px solid transparent';
+    box.style.background = `linear-gradient(#0c0c10, #0c0c10) padding-box, linear-gradient(135deg, ${accent}, rgba(255,255,255,.45), ${accent}) border-box`;
+  }
+  if (frame.id === 'vignette') {
+    box.style.border = '1px solid rgba(255,255,255,.12)';
+    box.style.boxShadow = 'inset 0 0 18px rgba(0,0,0,.85)';
+    box.style.backgroundImage = `linear-gradient(90deg, transparent, ${accent}, transparent)`;
+    box.style.backgroundRepeat = 'no-repeat';
+    box.style.backgroundSize = '70% 1px';
+    box.style.backgroundPosition = 'center top';
+  }
+  if (frame.id === 'neige') {
+    box.style.border = '1px solid rgba(186,230,253,.5)';
+    box.style.boxShadow = 'inset 0 0 12px -3px rgba(186,230,253,.4)';
+    box.style.backgroundImage =
+      'radial-gradient(3px 3px at 18% 28%, #fff 60%, transparent 65%),radial-gradient(2.5px 2.5px at 42% 65%, #e0f2fe 60%, transparent 65%),radial-gradient(3.5px 3.5px at 66% 32%, #fff 60%, transparent 65%),radial-gradient(2.5px 2.5px at 84% 58%, #bae6fd 60%, transparent 65%),radial-gradient(ellipse 50% 6px at 30% 0%, rgba(240,249,255,.55), transparent 75%)';
+  }
+  if (frame.id === 'aurore') {
+    box.style.border = '1px solid rgba(52,211,153,.35)';
+    box.style.backgroundImage =
+      'linear-gradient(180deg, rgba(52,211,153,.35) 0%, rgba(56,189,248,.22) 38%, transparent 72%)';
+  }
+  if (frame.id === 'etoiles') {
+    box.style.border = '1px solid rgba(255,255,255,.15)';
+    box.style.backgroundImage =
+      'radial-gradient(2px 2px at 16% 24%, #fff 70%, transparent 75%),radial-gradient(2.5px 2.5px at 52% 18%, #fff 70%, transparent 75%),radial-gradient(2px 2px at 84% 30%, #fff 70%, transparent 75%),radial-gradient(2px 2px at 26% 78%, #fff 70%, transparent 75%),radial-gradient(2.5px 2.5px at 78% 76%, #fff 70%, transparent 75%)';
+  }
   preview.appendChild(box);
 
   const foot = document.createElement('div');
@@ -269,6 +362,7 @@ function markActiveFrame(id) {
   for (const card of els.frameGrid.querySelectorAll('.card')) {
     card.classList.toggle('active', card.dataset.frameId === id);
   }
+  els.snowIntensityRow.classList.toggle('hidden', id !== 'neige');
 }
 
 /**

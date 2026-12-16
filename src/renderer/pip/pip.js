@@ -42,6 +42,7 @@ let settings = {
   cornerRadius: 14,
   frameStyle: 'fin',
   textGlow: false,
+  snowIntensity: 'normale',
   showControls: true,
   showOffset: true,
   showTitle: true,
@@ -349,13 +350,17 @@ function hexToTriplet(hex, fallback) {
 
 let currentFrame = null;
 let petalsEl = null;
+let starsEl = null;
+let snowEl = null;
+let snowSignature = null;
+let winterFrostEl = null;
 
 /** La distance de chute dépend de la hauteur : recalculée au redimensionnement. */
 function updateFallDistance() {
   document.documentElement.style.setProperty('--fall', `${el.app.clientHeight + 30}px`);
 }
 
-/** Les pétales sont les seuls éléments réels ajoutés, et seulement si ce cadre est choisi. */
+/** Pétales de Sakura multicouches : pétales lointains doux + pétales nets au premier plan. */
 function ensurePetals(enabled) {
   if (!enabled) {
     if (petalsEl) {
@@ -368,26 +373,149 @@ function ensurePetals(enabled) {
 
   petalsEl = document.createElement('div');
   petalsEl.id = 'petals';
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 16; i++) {
     const petal = document.createElement('span');
-    // Positions, tailles, durées et retards tous distincts : sans quoi les
-    // pétales tombent en rang d'oignons et l'effet paraît mécanique.
-    petal.style.left = `${(i * 11 + 4) % 92}%`;
-    petal.style.setProperty('--taille', `${7 + (i % 4) * 2}px`);
-    petal.style.animationDuration = `${7 + ((i * 3) % 5) * 1.6}s`;
-    petal.style.animationDelay = `${-i * 1.7}s`;
+    const isFar = i % 3 === 0;
+    if (isFar) petal.className = 'far';
+    const left = ((i * 29.7 + 5) % 94) + 2;
+    const size = isFar ? 7 + (i % 3) * 1.5 : 10 + (i % 4) * 2;
+    const dur = isFar ? 9.5 + (i % 5) * 1.4 : 6.8 + ((i * 3) % 5) * 1.3;
+    const dir = i % 2 === 0 ? 1 : -1;
+    const drift = isFar ? 14 : 24;
+
+    petal.style.left = `${left.toFixed(1)}%`;
+    petal.style.setProperty('--taille', `${size.toFixed(1)}px`);
+    petal.style.setProperty('--alpha', isFar ? '0.45' : '0.78');
+    petal.style.setProperty('--drift-a', `${(drift * dir).toFixed(1)}px`);
+    petal.style.setProperty('--drift-b', `${(-drift * 0.65 * dir).toFixed(1)}px`);
+    petal.style.setProperty('--drift-c', `${(drift * 0.8 * dir).toFixed(1)}px`);
+    petal.style.animationDuration = `${dur.toFixed(2)}s`;
+    petal.style.animationDelay = `${-((i * 1.43) % dur).toFixed(2)}s`;
     petalsEl.appendChild(petal);
   }
   el.app.appendChild(petalsEl);
   updateFallDistance();
 }
 
+/** Petites étoiles scintillantes placées sur le pourtour pour ne pas gêner la lecture. */
+function ensureStars(enabled) {
+  if (!enabled) {
+    if (starsEl) {
+      starsEl.remove();
+      starsEl = null;
+    }
+    return;
+  }
+  if (starsEl) return;
+
+  const coords = [
+    [6, 12], [18, 8], [34, 6], [52, 9], [74, 7], [89, 13], [94, 28],
+    [4, 44], [95, 58], [7, 78], [22, 90], [46, 93], [68, 89], [86, 84], [93, 76],
+  ];
+  starsEl = document.createElement('div');
+  starsEl.id = 'stars';
+  coords.forEach(([x, y], i) => {
+    const star = document.createElement('span');
+    star.style.left = `${x}%`;
+    star.style.top = `${y}%`;
+    star.style.setProperty('--taille', `${2 + (i % 3)}px`);
+    star.style.setProperty('--dur', `${2.6 + (i % 5) * 0.7}s`);
+    star.style.animationDelay = `${-(i * 0.65)}s`;
+    starsEl.appendChild(star);
+  });
+  el.app.appendChild(starsEl);
+}
+
+const SNOW_PRESETS = {
+  douce: { count: 14, speedFactor: 1.25, wind: 14 },
+  normale: { count: 24, speedFactor: 1.0, wind: 22 },
+  tempete: { count: 42, speedFactor: 0.72, wind: 42 },
+};
+
+/**
+ * Neige multicouche (flocons fins lointains, flocons moyens, cristaux ❄/❅) :
+ * n'anime que transform et opacity sur le compositeur.
+ */
+function ensureSnow(enabled, intensity) {
+  if (!enabled) {
+    if (snowEl) {
+      snowEl.remove();
+      snowEl = null;
+      snowSignature = null;
+    }
+    return;
+  }
+
+  const key = SNOW_PRESETS[intensity] ? intensity : 'normale';
+  if (snowEl && snowSignature === key) return;
+
+  if (snowEl) {
+    snowEl.remove();
+    snowEl = null;
+  }
+
+  const preset = SNOW_PRESETS[key];
+  snowEl = document.createElement('div');
+  snowEl.id = 'snow';
+  snowSignature = key;
+
+  const glyphs = ['❄', '❅', '✻'];
+  for (let i = 0; i < preset.count; i++) {
+    const flake = document.createElement('span');
+    // Un flocon sur 5 est un cristal dessiné, les autres sont des flocons doux.
+    const isCrystal = i % 5 === 0;
+    const isFar = !isCrystal && i % 3 === 1;
+    flake.className = isCrystal ? 'flake crystal' : 'flake';
+    if (isCrystal) flake.textContent = glyphs[i % glyphs.length];
+
+    // Distribution pseudo-aléatoire déterministe (nombre d'or) pour éviter les paquets.
+    const left = ((i * 37.3 + 7) % 98) + 1;
+    const size = isCrystal ? 9 + (i % 4) * 1.8 : isFar ? 2.5 + (i % 2) : 4 + (i % 3) * 1.5;
+    const baseDur = isFar ? 9.5 + (i % 5) * 1.3 : isCrystal ? 6.5 + (i % 4) * 1.1 : 5.5 + (i % 5) * 0.95;
+    const dur = baseDur * preset.speedFactor;
+    const alpha = isFar ? 0.42 : isCrystal ? 0.85 : 0.72;
+    const dir = i % 2 === 0 ? 1 : -1;
+    const wind = preset.wind * (0.55 + ((i * 7) % 5) * 0.14);
+
+    flake.style.left = `${left.toFixed(1)}%`;
+    flake.style.setProperty('--taille', `${size.toFixed(1)}px`);
+    flake.style.setProperty('--alpha', String(alpha));
+    flake.style.setProperty('--drift-a', `${(wind * dir).toFixed(1)}px`);
+    flake.style.setProperty('--drift-b', `${(-wind * 0.7 * dir).toFixed(1)}px`);
+    flake.style.setProperty('--drift-c', `${(wind * 0.85 * dir).toFixed(1)}px`);
+    flake.style.animationDuration = `${dur.toFixed(2)}s`;
+    flake.style.animationDelay = `${-((i * 1.37) % dur).toFixed(2)}s`;
+    snowEl.appendChild(flake);
+  }
+  el.app.appendChild(snowEl);
+  updateFallDistance();
+}
+
+function ensureWinterFrost(enabled) {
+  if (!enabled) {
+    if (winterFrostEl) {
+      winterFrostEl.remove();
+      winterFrostEl = null;
+    }
+    return;
+  }
+  if (winterFrostEl) return;
+  winterFrostEl = document.createElement('div');
+  winterFrostEl.id = 'winter-frost';
+  el.app.appendChild(winterFrostEl);
+}
+
 function applyFrame(style) {
-  if (style === currentFrame) return;
-  if (currentFrame) el.app.classList.remove(`frame-${currentFrame}`);
-  el.app.classList.add(`frame-${style}`);
-  currentFrame = style;
+  if (style !== currentFrame) {
+    if (currentFrame) el.app.classList.remove(`frame-${currentFrame}`);
+    el.app.classList.add(`frame-${style}`);
+    currentFrame = style;
+  }
   ensurePetals(style === 'petales');
+  ensureStars(style === 'etoiles');
+  const snowActive = style === 'neige';
+  ensureSnow(snowActive, settings.snowIntensity ?? 'normale');
+  ensureWinterFrost(snowActive);
 }
 
 function applySettings() {
@@ -461,13 +589,20 @@ api.onSync((payload) => {
   duration = payload.durationSeconds || 0;
   const nowPlaying = payload.playing && !payload.adPlaying;
 
+  // Compense une éventuelle latence IPC ou un rejeu de lastSync si horodaté.
+  const ipcLag =
+    nowPlaying && typeof payload.sentAt === 'number'
+      ? clamp((Date.now() - payload.sentAt) / 1000, 0, 1.5)
+      : 0;
+  const reportedProgress = payload.progress + ipcLag;
+
   // L'estimation doit être lue avec l'ancien état de lecture, avant de le remplacer.
   const estimate = anchor ? rawTime() : null;
   const trackChanged = payload.videoId !== syncVideoId;
   syncVideoId = payload.videoId;
 
   const now = performance.now();
-  const error = estimate === null ? 0 : payload.progress - estimate;
+  const error = estimate === null ? 0 : reportedProgress - estimate;
 
   if (
     estimate === null ||
@@ -477,7 +612,7 @@ api.onSync((payload) => {
     Math.abs(error) > HARD_RESYNC_SECONDS
   ) {
     // Nouveau morceau, seek, pause ou reprise : la position rapportée fait foi.
-    anchor = { t: payload.progress, at: now, rate: 1, slewFor: 0 };
+    anchor = { t: reportedProgress, at: now, rate: 1, slewFor: 0 };
   } else if (Math.abs(error) < DEADBAND_SECONDS) {
     // Bruit de mesure : on laisse l'horloge filer, rattrapage en cours compris.
   } else {
@@ -525,13 +660,16 @@ function calerIci() {
 
   const affiche = playhead();
   let cible = null;
+  let cibleIndex = -1;
   let meilleure = Infinity;
-  for (const line of lyrics.lines) {
+  for (let i = 0; i < lyrics.lines.length; i++) {
+    const line = lyrics.lines[i];
     if (!line.text) continue; // les marqueurs instrumentaux ne se chantent pas
     const distance = Math.abs(line.time - affiche);
     if (distance < meilleure) {
       meilleure = distance;
       cible = line;
+      cibleIndex = i;
     }
   }
   if (!cible) return;
@@ -542,11 +680,26 @@ function calerIci() {
 
   el.offsetLabel.classList.add('flash');
   setTimeout(() => el.offsetLabel.classList.remove('flash'), 450);
+  const lineNode = lineEls[cibleIndex];
+  if (lineNode) {
+    lineNode.classList.add('sync-flash');
+    setTimeout(() => lineNode.classList.remove('sync-flash'), 450);
+  }
+}
+
+function nudgeStep(event) {
+  if (event.shiftKey) return 25;
+  if (event.ctrlKey) return 500;
+  return 100;
 }
 
 document.getElementById('btn-sync').addEventListener('click', calerIci);
-document.getElementById('btn-offset-down').addEventListener('click', () => api.nudgeOffset(-100));
-document.getElementById('btn-offset-up').addEventListener('click', () => api.nudgeOffset(100));
+document
+  .getElementById('btn-offset-down')
+  .addEventListener('click', (e) => api.nudgeOffset(-nudgeStep(e)));
+document
+  .getElementById('btn-offset-up')
+  .addEventListener('click', (e) => api.nudgeOffset(nudgeStep(e)));
 el.offsetLabel.addEventListener('click', () => api.resetOffset());
 
 // Poignée de redimensionnement : on envoie des deltas incrémentaux au main,
@@ -579,10 +732,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key === ' ') {
     event.preventDefault();
     api.command('playPause');
-  } else if (event.key === '[') {
-    api.nudgeOffset(-100);
-  } else if (event.key === ']') {
-    api.nudgeOffset(100);
+  } else if (event.key === '[' || event.key === '{') {
+    api.nudgeOffset(-nudgeStep(event));
+  } else if (event.key === ']' || event.key === '}') {
+    api.nudgeOffset(nudgeStep(event));
   } else if (event.key.toLowerCase() === (settings.syncKey || 's').toLowerCase()) {
     calerIci();
   } else if (event.key === 'Escape') {

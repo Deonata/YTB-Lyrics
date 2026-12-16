@@ -381,6 +381,16 @@ button.danger {
   color: #ffc978;
 }
 
+.card-tag.winter {
+  background: #102a43;
+  color: #7dd3fc;
+}
+
+.card-tag.sakura {
+  background: #3b152a;
+  color: #ff9ec7;
+}
+
 /* --------------------------------------------------------------------------
    Notification flottante
    Hors du flux : afficher un message ne redimensionne plus la zone de contenu,

@@ -29,8 +29,8 @@
       <section id="p-themes" class="panel">
         <h2>Thèmes</h2>
         <p class="hint">
-          Un thème remplit d'un coup les couleurs, la police et le cadre. Tout reste
-          modifiable ensuite dans les autres onglets.
+          Un thème remplit d'un coup les couleurs, la police et le cadre — et remplace
+          le thème précédent. Tout reste modifiable ensuite dans les autres onglets.
         </p>
         <div id="theme-grid" class="grid"></div>
       </section>
@@ -46,6 +46,15 @@
           désactivés si Windows est réglé sur « animations réduites ».
         </p>
         <div id="frame-grid" class="grid frames"></div>
+
+        <div id="snow-intensity-row" class="row hidden">
+          <label for="snowIntensity">Intensité de la neige</label>
+          <select id="snowIntensity">
+            <option value="douce">Douce (flocons légers)</option>
+            <option value="normale">Normale</option>
+            <option value="tempete">Tempête de neige</option>
+          </select>
+        </div>
 
         <label class="check">
           <input id="textGlow" type="checkbox" />
@@ -211,9 +220,9 @@
           Valeur positive = les paroles s'affichent plus tôt. Ce réglage s'applique à
           <strong>tous</strong> les morceaux : réserve-le à une latence constante de ta
           configuration. Les touches <strong>[</strong> et <strong>]</strong> dans la fenêtre
-          PiP ajustent au contraire le <strong>morceau courant</strong> seulement — c'est ce
-          qu'il faut quand une version clip décale les paroles. Un clic sur la valeur affichée
-          dans la PiP remet ce morceau à zéro.
+          PiP ajustent au contraire le <strong>morceau courant</strong> (±100 ms,
+          <strong>Maj</strong> pour ±25 ms, <strong>Ctrl</strong> pour ±500 ms). Un clic sur
+          la valeur affichée dans la PiP remet ce morceau à zéro.
         </p>
 
         <p id="offset-count" class="hint"></p>

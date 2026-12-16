@@ -90,10 +90,12 @@ export interface SyncPayload {
   title: string;
   author: string;
   durationSeconds: number;
-  /** Progression rapportée par YTMD, en secondes. */
+  /** Progression rapportée par le lecteur, en secondes. */
   progress: number;
   playing: boolean;
   adPlaying: boolean;
+  /** Horodatage d'émission (Date.now) pour compenser la latence IPC ou un rejeu. */
+  sentAt?: number;
 }
 
 export type TextAlign = 'left' | 'center' | 'right';
@@ -116,10 +118,18 @@ export type FrameStyle =
   | 'coins'
   | 'ruban'
   | 'scanlines'
+  | 'givre'
+  | 'degrade'
+  | 'vignette'
   | 'lueur-pulse'
   | 'balayage'
   | 'scanlines-anim'
-  | 'petales';
+  | 'petales'
+  | 'neige'
+  | 'aurore'
+  | 'etoiles';
+
+export type WinterIntensity = 'douce' | 'normale' | 'tempete';
 
 export interface PipSettings {
   // Apparence
@@ -137,6 +147,8 @@ export interface PipSettings {
   frameStyle: FrameStyle;
   /** Halo sur la ligne chantée. Léger surcoût de peinture, d'où le réglage. */
   textGlow: boolean;
+  /** Intensité des flocons quand le cadre `neige` (thème Hiver) est actif. */
+  snowIntensity: WinterIntensity;
 
   // Éléments visibles. Les boutons ⚙ et ✕ ne sont volontairement pas masquables :
   // ils sont le seul chemin de retour vers les réglages depuis la fenêtre.

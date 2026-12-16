@@ -286,6 +286,7 @@ export class SpotifySource extends EventEmitter implements PlayerSource {
     }
 
     try {
+      const fetchStart = Date.now();
       const res = await fetch(`${API}/me/player`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -319,7 +320,8 @@ export class SpotifySource extends EventEmitter implements PlayerSource {
       }
 
       const body = (await res.json()) as SpotifyPlayer;
-      const now = this.toNowPlaying(body);
+      const rttMs = Math.max(0, Math.min(1500, Date.now() - fetchStart));
+      const now = this.toNowPlaying(body, rttMs);
       this.emit('now', now);
       this.schedule(now.playing ? POLL_PLAYING_MS : POLL_IDLE_MS);
     } catch (err) {
@@ -345,7 +347,7 @@ export class SpotifySource extends EventEmitter implements PlayerSource {
     };
   }
 
-  private toNowPlaying(body: SpotifyPlayer): NowPlaying {
+  private toNowPlaying(body: SpotifyPlayer, rttMs = 0): NowPlaying {
     const item = body.item;
     if (!item) return { ...this.silence(), playing: Boolean(body.is_playing) };
 
@@ -353,13 +355,21 @@ export class SpotifySource extends EventEmitter implements PlayerSource {
       [...(item.album?.images ?? [])].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0]?.url ??
       null;
 
+    // Compense la demi-latence réseau (RTT/2) pendant la lecture : sinon les
+    // paroles Spotify prennent systématiquement 80–250 ms de retard.
+    const latencyCompMs = body.is_playing ? rttMs / 2 : 0;
+    const progressMs = Math.min(
+      item.duration_ms ?? Infinity,
+      (body.progress_ms ?? 0) + latencyCompMs,
+    );
+
     return {
       id: item.id,
       title: item.name ?? '',
       artist: (item.artists ?? []).map((a) => a.name).join(', '),
       album: item.album?.name ?? null,
       durationSeconds: Math.round((item.duration_ms ?? 0) / 1000),
-      progressSeconds: (body.progress_ms ?? 0) / 1000,
+      progressSeconds: progressMs / 1000,
       playing: Boolean(body.is_playing),
       // Les publicités du compte gratuit ne sont pas des pistes musicales.
       adPlaying: body.currently_playing_type === 'ad',

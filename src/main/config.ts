@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FrameStyle, TextAlign } from '../shared/types';
+import type { FrameStyle, TextAlign, WinterIntensity } from '../shared/types';
 
 export interface PipBounds {
   x?: number;
@@ -48,6 +48,7 @@ export interface Config {
   cornerRadius: number;
   frameStyle: FrameStyle;
   textGlow: boolean;
+  snowIntensity: WinterIntensity;
 
   // Éléments visibles
   showControls: boolean;
@@ -88,6 +89,7 @@ export const APPEARANCE_DEFAULTS = {
   cornerRadius: 14,
   frameStyle: 'fin' as FrameStyle,
   textGlow: false,
+  snowIntensity: 'normale' as WinterIntensity,
   showControls: true,
   showOffset: true,
   showTitle: true,

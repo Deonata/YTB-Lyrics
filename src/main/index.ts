@@ -78,6 +78,7 @@ function pipSettings(): PipSettings {
     cornerRadius: c.cornerRadius,
     frameStyle: c.frameStyle,
     textGlow: c.textGlow,
+    snowIntensity: c.snowIntensity,
     showControls: c.showControls,
     showOffset: c.showOffset,
     showTitle: c.showTitle,
@@ -187,6 +188,7 @@ async function handleState(now: NowPlaying): Promise<void> {
     progress: now.progressSeconds,
     playing: now.playing,
     adPlaying: now.adPlaying,
+    sentAt: Date.now(),
   };
   lastSync = sync;
   sendToPip('pip:sync', sync);
@@ -349,7 +351,19 @@ function registerIpc(): void {
     sendToPip('pip:settings', pipSettings());
     sendToPip('pip:status', lastStatus);
     if (lastTrackPayload) sendToPip('pip:track', lastTrackPayload);
-    if (lastSync) sendToPip('pip:sync', lastSync);
+    if (lastSync) {
+      let replay = lastSync;
+      if (lastSync.playing && !lastSync.adPlaying && lastSync.sentAt) {
+        const elapsed = Math.max(0, (Date.now() - lastSync.sentAt) / 1000);
+        const cap = lastSync.durationSeconds > 0 ? lastSync.durationSeconds : Infinity;
+        replay = {
+          ...lastSync,
+          progress: Math.min(cap, lastSync.progress + elapsed),
+          sentAt: Date.now(),
+        };
+      }
+      sendToPip('pip:sync', replay);
+    }
   });
 
   ipcMain.on('pip:command', (_e, command: PlayerCommand) => {
