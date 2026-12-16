@@ -743,7 +743,7 @@ body {
   background-image: linear-gradient(
     90deg,
     var(--accent) var(--p, 0%),
-    rgba(var(--fg), 0.92) var(--p, 0%)
+    rgba(var(--fg), 0.92) calc(var(--p, 0%) + 5%)
   );
   -webkit-background-clip: text;
   background-clip: text;

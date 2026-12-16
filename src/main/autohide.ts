@@ -8,7 +8,7 @@
 export interface AutoHideState {
   /** La musique joue-t-elle ? Les publicités comptent comme de la lecture. */
   playing: boolean;
-  /** Le réglage est-il activé ? */
+  /** Le réglage d'escamotage pendant les pauses est-il activé ? */
   enabled: boolean;
   /** L'utilisateur veut-il la fenêtre visible ? */
   pipVisible: boolean;
@@ -16,18 +16,22 @@ export interface AutoHideState {
   autoHidden: boolean;
   /** Un escamotage est déjà programmé (fondu en cours ou minuterie armée). */
   pending: boolean;
+  /** Aucune parole trouvée pour le morceau en cours : escamote même en lecture. */
+  noLyrics?: boolean;
 }
 
 export type AutoHideDecision = 'rien' | 'annuler' | 'programmer';
 
 export function decideAutoHide(state: AutoHideState): AutoHideDecision {
-  // Lecture en cours, ou fonction désactivée : on ramène la fenêtre s'il y a
-  // quelque chose à défaire, sinon on ne touche à rien.
-  if (state.playing || !state.enabled) {
+  const shouldHide = Boolean(state.noLyrics) || (!state.playing && state.enabled);
+
+  // Rien ne justifie de masquer : on ramène la fenêtre s'il y a quelque chose
+  // à défaire, sinon on ne touche à rien.
+  if (!shouldHide) {
     return state.autoHidden || state.pending ? 'annuler' : 'rien';
   }
 
-  // En pause : ne pas reprogrammer par-dessus un escamotage déjà en cours.
+  // Ne pas reprogrammer par-dessus un escamotage déjà en cours.
   if (state.autoHidden || state.pending) return 'rien';
 
   // Masquée volontairement : ce n'est pas à nous de la manipuler.

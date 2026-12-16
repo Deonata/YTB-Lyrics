@@ -14,22 +14,33 @@ import type { LyricLine, LyricWord } from '../../shared/types';
  * du corpus réglée sur l'autre).
  */
 
-/** Durée de chant d'une ligne : `BASE + caractères / DÉBIT`, bornée par l'écart. */
-const WINDOW_BASE_SECONDS = 0.35;
-const WINDOW_CHARS_PER_SECOND = 7;
-const MIN_ADAPTIVE_CPS = 5;
-const MAX_ADAPTIVE_CPS = 11.5;
+/**
+ * Marge respiratoire en fin de ligne avant la ligne suivante.
+ */
+const LINE_TAIL_MARGIN_MAX_SECONDS = 0.4;
+const LINE_TAIL_MARGIN_RATIO = 0.08;
 
 /**
- * Le dernier mot d'une ligne est presque toujours tenu : c'est le facteur le
- * plus rentable de la calibration (à lui seul, ~20 % d'erreur en moins).
+ * Cadence naturelle de chant : calibrée entre le débit trop rapide (7 car/s,
+ * qui finissait 2 s trop tôt) et l'étirement sur tout l'écart (qui traînait
+ * en retard dès qu'il y avait une pause entre deux phrases).
  */
-const LAST_WORD_WEIGHT = 2;
+const NATURAL_BASE_SECONDS = 0.45;
+const NATURAL_CHARS_PER_SECOND = 5.4;
+const EXTRA_HOLD_SHARE = 0.28;
+const EXTRA_HOLD_MAX_SECONDS = 0.55;
+
+/**
+ * Légère emphase sur le dernier mot (tenue finale), sans écraser le début de
+ * ligne.
+ */
+const LAST_WORD_WEIGHT = 1.3;
 
 /** Pause respiratoire naturelle après une ponctuation en milieu de ligne. */
 const SOFT_PUNCT_RE = /[,;:、]$/;
 const HARD_PUNCT_RE = /[.!?…—–。！？]$/;
 const STRIP_PUNCT_RE = /[\p{P}\p{S}]/gu;
+const VOWEL_GROUP_RE = /[aeiouyàâäéèêëîïôöùûüœæ]+/gi;
 
 /** Sans suivante ni durée connue, la dernière ligne dure au plus ça. */
 const FALLBACK_LINE_SECONDS = 4;
@@ -45,42 +56,41 @@ function spokenLength(text: string): number {
   return Math.max(1, [...clean].length);
 }
 
-function weightOf(text: string, isLast: boolean): number {
-  let w = spokenLength(text);
-  if (isLast) {
-    w *= LAST_WORD_WEIGHT;
-  } else if (HARD_PUNCT_RE.test(text)) {
-    w += 3;
-  } else if (SOFT_PUNCT_RE.test(text)) {
-    w += 1.8;
+/**
+ * Estime le nombre de syllabes chantées d'un mot (français/anglais/CJK) :
+ * bien plus fidèle que le nombre brut de lettres (« chantaient » = 2 syllabes,
+ * pas 10 lettres chantées).
+ */
+function syllableCount(text: string): number {
+  const clean = text.replace(STRIP_PUNCT_RE, '').toLowerCase();
+  if (!clean) return 1;
+  if (CJK_RE.test(clean)) return [...clean].length;
+  const groups = clean.match(VOWEL_GROUP_RE);
+  if (!groups) return 1;
+  let count = groups.length;
+  // Un « e » muet final en français ou anglais ne se chante généralement pas en
+  // syllabe pleine quand le mot en a déjà d'autres.
+  if (count > 1 && clean.length > 3 && /[^aeiouy]es?$/.test(clean)) {
+    count -= 1;
   }
-  return w;
+  return Math.max(1, count);
 }
 
-/**
- * Estime la cadence propre au morceau (caractères/s) à partir des lignes
- * régulières, puis la lisse avec la valeur de référence : une ballade lente
- * remplit plus posément, un morceau rapide suit le débit.
- */
-function estimateTrackCps(lines: LyricLine[]): number {
-  const rates: number[] = [];
-  for (let i = 0; i < lines.length - 1; i++) {
-    const line = lines[i]!;
-    const next = lines[i + 1]!;
-    if (!line.text) continue;
-    const gap = next.time - line.time;
-    if (gap < 0.7 || gap > 10) continue;
-    const chars = spokenLength(line.text.replace(/\s+/g, ''));
-    if (chars < 6) continue;
-    rates.push(chars / gap);
+function weightOf(text: string, index: number, total: number): number {
+  const chars = spokenLength(text);
+  const syl = syllableCount(text);
+  let w = syl * 2.4 + chars * 0.4;
+  if (total > 1 && index === total - 1) {
+    w *= LAST_WORD_WEIGHT;
   }
-  if (rates.length < 4) return WINDOW_CHARS_PER_SECOND;
-  rates.sort((a, b) => a - b);
-  const med = rates[Math.floor(rates.length / 2)]!;
-  // Moyenne pondérée avec le défaut (7 car/s) pour éviter les extrêmes sur un
-  // morceau très espacé (silences inclus dans `gap`).
-  const blended = WINDOW_CHARS_PER_SECOND * 0.45 + (med * 1.15) * 0.55;
-  return Math.max(MIN_ADAPTIVE_CPS, Math.min(MAX_ADAPTIVE_CPS, blended));
+  if (index < total - 1) {
+    if (HARD_PUNCT_RE.test(text)) {
+      w += 2.2;
+    } else if (SOFT_PUNCT_RE.test(text)) {
+      w += 1.2;
+    }
+  }
+  return w;
 }
 
 /** Découpe une ligne en mots ; les blocs japonais ou chinois en caractères. */
@@ -115,13 +125,23 @@ function spread(words: LyricWord[], weights: number[], start: number, window: nu
   });
 }
 
-function estimateLine(line: LyricLine, gap: number, cps: number): LyricLine {
+function estimateLine(line: LyricLine, gap: number): LyricLine {
   const words = tokenize(line.text);
   if (words.length === 0) return line;
 
   const chars = words.reduce((sum, w) => sum + spokenLength(w.text), 0);
-  const window = Math.min(gap, WINDOW_BASE_SECONDS + chars / cps);
-  const weights = words.map((w, i) => weightOf(w.text, i === words.length - 1));
+  const margin = Math.min(LINE_TAIL_MARGIN_MAX_SECONDS, gap * LINE_TAIL_MARGIN_RATIO);
+  const usableGap = Math.max(MIN_GAP_SECONDS, gap - margin);
+  const naturalSinging = NATURAL_BASE_SECONDS + chars / NATURAL_CHARS_PER_SECOND;
+  // Si l'écart est court (chant continu), on remplit tout `usableGap`.
+  // S'il y a une pause après la phrase, on ne l'étire que légèrement au-delà
+  // du débit naturel pour ne pas prendre de retard sur la voix.
+  const window =
+    usableGap <= naturalSinging
+      ? usableGap
+      : naturalSinging + Math.min(EXTRA_HOLD_MAX_SECONDS, (usableGap - naturalSinging) * EXTRA_HOLD_SHARE);
+
+  const weights = words.map((w, i) => weightOf(w.text, i, words.length));
   spread(words, weights, line.time, window);
   return { ...line, words, estimated: true };
 }
@@ -147,7 +167,7 @@ function completeLine(line: LyricLine, lineEnd: number): LyricLine {
         ? next.time
         : Math.min(
             lineEnd,
-            word.time + (spokenLength(word.text) * LAST_WORD_WEIGHT) / WINDOW_CHARS_PER_SECOND + 0.2,
+            word.time + (spokenLength(word.text) * LAST_WORD_WEIGHT) / 5 + 0.25,
           );
     }
     // Une fin incohérente (avant le début) rendrait le remplissage instantané.
@@ -157,7 +177,6 @@ function completeLine(line: LyricLine, lineEnd: number): LyricLine {
 }
 
 export function timeWords(lines: LyricLine[], durationSeconds: number): LyricLine[] {
-  const cps = estimateTrackCps(lines);
   return lines.map((line, i) => {
     const next = lines[i + 1];
     const lineEnd = next
@@ -169,6 +188,6 @@ export function timeWords(lines: LyricLine[], durationSeconds: number): LyricLin
 
     if (!line.text) return instrumentalLine(line, gap);
     if (line.words && line.words.length > 0 && !line.estimated) return completeLine(line, lineEnd);
-    return estimateLine(line, gap, cps);
+    return estimateLine(line, gap);
   });
 }

@@ -326,7 +326,10 @@ function tick() {
 
   if (current >= 0) {
     // Plancher à 0,12 s : sur un mot très court le remplissage serait sinon instantané.
-    const ratio = clamp((t - starts[current]) / Math.max(0.12, ends[current] - starts[current]), 0, 1);
+    const rawRatio = clamp((t - starts[current]) / Math.max(0.12, ends[current] - starts[current]), 0, 1);
+    // Légère courbe d'attaque : le surlignage accroche le début du mot dès la voix
+    // au lieu de paraître en retard sur les premières lettres.
+    const ratio = Math.pow(rawRatio, 0.88);
     // Arrondi au dixième de pour-cent : sur un mot long, deux frames voisines
     // donnent souvent la même valeur, et réécrire un style identique déclenche
     // quand même un recalcul de style.

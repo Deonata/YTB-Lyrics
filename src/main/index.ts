@@ -45,14 +45,18 @@ let source: PlayerSource | null = null;
 
 /** Durée du fondu côté renderer ; on attend qu'il se joue avant de retirer la fenêtre. */
 const FADE_MS = 380;
+/** Délai avant d'escamoter la fenêtre quand aucune parole n'est trouvée. */
+const NO_LYRICS_HIDE_DELAY_SECONDS = 5;
 
 /**
- * Escamotage pendant les pauses. Piloté depuis le processus principal : les
- * minuteries d'un renderer masqué sont bridées par Chromium, celles-ci non.
- * `autoHidden` distingue « caché par nous » de « caché par l'utilisateur » —
- * seule la première situation autorise un retour automatique.
+ * Escamotage pendant les pauses ou faute de paroles. Piloté depuis le processus
+ * principal : les minuteries d'un renderer masqué sont bridées par Chromium,
+ * celles-ci non. `autoHidden` distingue « caché par nous » de « caché par
+ * l'utilisateur » — seule la première situation autorise un retour automatique.
  */
 let autoHidden = false;
+let noLyricsMatch = false;
+let lastPlaying = false;
 let fadeTimer: NodeJS.Timeout | null = null;
 let hideTimer: NodeJS.Timeout | null = null;
 
@@ -139,12 +143,16 @@ function cancelAutoHide(): void {
 function togglePipManual(visible?: boolean): void {
   clearFadeTimers();
   autoHidden = false;
+  // Si l'utilisateur réaffiche la fenêtre sur un morceau sans paroles, on ne la
+  // recache pas 5 s plus tard sur le même morceau.
+  noLyricsMatch = false;
   sendToPip('pip:fade', false);
   togglePip(APP_ROOT, visible);
   buildTrayMenu();
 }
 
 function updateAutoHide(playing: boolean): void {
+  lastPlaying = playing;
   const config = getConfig();
 
   const decision = decideAutoHide({
@@ -153,6 +161,7 @@ function updateAutoHide(playing: boolean): void {
     pipVisible: config.pipVisible,
     autoHidden,
     pending: Boolean(fadeTimer || hideTimer),
+    noLyrics: noLyricsMatch,
   });
 
   if (decision === 'annuler') {
@@ -160,6 +169,10 @@ function updateAutoHide(playing: boolean): void {
     return;
   }
   if (decision !== 'programmer') return;
+
+  const delaySeconds = noLyricsMatch
+    ? NO_LYRICS_HIDE_DELAY_SECONDS
+    : Math.max(1, config.autoHideDelaySeconds);
 
   fadeTimer = setTimeout(() => {
     fadeTimer = null;
@@ -172,7 +185,7 @@ function updateAutoHide(playing: boolean): void {
       autoHidden = true;
       win.hide();
     }, FADE_MS);
-  }, Math.max(1, config.autoHideDelaySeconds) * 1000);
+  }, delaySeconds * 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +213,7 @@ async function handleState(now: NowPlaying): Promise<void> {
   if (!now.id) {
     if (currentVideoId !== null) {
       currentVideoId = null;
+      noLyricsMatch = false;
       lastTrackPayload = null;
       sendToPip('pip:track', {
         videoId: null,
@@ -215,6 +229,12 @@ async function handleState(now: NowPlaying): Promise<void> {
 
   if (now.id === currentVideoId) return;
   currentVideoId = now.id;
+  // Nouveau morceau : on annule un éventuel escamotage « aucune parole » du
+  // morceau précédent et on réaffiche la fenêtre pendant la recherche.
+  if (noLyricsMatch) {
+    noLyricsMatch = false;
+    updateAutoHide(now.playing || now.adPlaying);
+  }
   // Le décalage par morceau fait partie des réglages poussés : il change avec le morceau.
   broadcastSettings();
 
@@ -254,6 +274,10 @@ async function handleState(now: NowPlaying): Promise<void> {
   const payload = { ...pending, lyrics: timed };
   lastTrackPayload = payload;
   sendToPip('pip:track', payload);
+
+  // Aucune correspondance trouvée : on laisse le message visible 5 s puis on escamote.
+  noLyricsMatch = lyrics.kind === 'none';
+  updateAutoHide(lastPlaying);
 }
 
 // ---------------------------------------------------------------------------
