@@ -101,6 +101,24 @@ export function isCreditLine(text: string): boolean {
   return CREDIT_LINE_RE.test(text);
 }
 
+/**
+ * Écarte les doublons de timestamp (fichiers LRC bilingues où la traduction
+ * partage le même horodatage que la ligne originale) : on garde la première
+ * ligne non vide à chaque instant.
+ */
+export function dedupeSimultaneousLines(lines: LyricLine[]): LyricLine[] {
+  const out: LyricLine[] = [];
+  for (const line of lines) {
+    const prev = out[out.length - 1];
+    if (prev && Math.abs(line.time - prev.time) <= 0.05) {
+      if (!prev.text && line.text) out[out.length - 1] = line;
+      continue;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 export function parseLrc(lrc: string): LyricLine[] {
   const lines: LyricLine[] = [];
   let offsetSeconds = 0;
@@ -147,7 +165,7 @@ export function parseLrc(lrc: string): LyricLine[] {
   }
 
   lines.sort((a, b) => a.time - b.time);
-  return lines;
+  return dedupeSimultaneousLines(lines);
 }
 
 /**
@@ -189,7 +207,7 @@ export function parseYrc(yrc: string): LyricLine[] {
   }
 
   lines.sort((a, b) => a.time - b.time);
-  return lines;
+  return dedupeSimultaneousLines(lines);
 }
 
 /** Paroles non synchronisées : une ligne par vers, sans timing exploitable. */

@@ -130,11 +130,16 @@ function buildLine(line) {
   };
 
   if (!line.text && !(line.words && line.words.length > 0)) {
-    // Passage instrumental : des symboles traités comme des mots, pour qu'ils
-    // se remplissent aussi (un pseudo-élément resterait hors du dégradé).
-    for (let i = 0; i < 3; i++) {
-      if (i > 0) p.appendChild(document.createTextNode(' '));
-      push('♪');
+    if (lyrics.kind === 'plain') {
+      p.className = 'line spacer';
+      p.textContent = '\u00a0';
+    } else {
+      // Passage instrumental : des symboles traités comme des mots, pour qu'ils
+      // se remplissent aussi (un pseudo-élément resterait hors du dégradé).
+      for (let i = 0; i < 3; i++) {
+        if (i > 0) p.appendChild(document.createTextNode(' '));
+        push('♪');
+      }
     }
   } else if (line.words && line.words.length > 0) {
     // Syllabes d'un même mot et japonais n'ont pas d'espace entre elles.

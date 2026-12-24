@@ -10,7 +10,14 @@ import {
 } from './config';
 import { decideAutoHide } from './autohide';
 import { calibrate } from './calibration';
-import { applyRomaji, clearLyricsCache, getLyrics, pruneCache, timeWords } from './lyrics';
+import {
+  applyRomaji,
+  clearLyricsCache,
+  dedupeSimultaneousLines,
+  getLyrics,
+  pruneCache,
+  timeWords,
+} from './lyrics';
 import { FRAME_STYLES, THEMES } from '../shared/themes';
 import { CompanionError, YtmdClient } from './ytmd';
 import { PearSource } from './players/pear';
@@ -212,8 +219,10 @@ async function prepareAndSendLyrics(
   lyrics: LyricsResult,
 ): Promise<void> {
   const mode = getConfig().romajiMode;
+  const cleanedLines =
+    lyrics.kind === 'synced' ? dedupeSimultaneousLines(lyrics.lines) : lyrics.lines;
   const convertedLines =
-    lyrics.kind !== 'none' ? await applyRomaji(lyrics.lines, mode) : lyrics.lines;
+    lyrics.kind !== 'none' ? await applyRomaji(cleanedLines, mode) : cleanedLines;
   // Le morceau a pu changer pendant le chargement du dictionnaire kuromoji.
   if (currentVideoId !== meta.videoId) return;
 

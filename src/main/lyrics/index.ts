@@ -13,7 +13,7 @@ import {
   type MatchTarget,
 } from './match';
 
-export { parseLrc, parseYrc, parsePlain } from './lrc';
+export { dedupeSimultaneousLines, parseLrc, parseYrc, parsePlain } from './lrc';
 export { timeWords } from './words';
 export { applyRomaji } from './romaji';
 export { cleanArtist, cleanTitle, isCoverTitle, parseCoverTitle } from './match';
@@ -27,7 +27,7 @@ const NEGATIVE_TTL_MS = 24 * 60 * 60 * 1000;
  * du filtrage profite ainsi immédiatement, sans purge manuelle — sans quoi une
  * mauvaise correspondance mise en cache resterait servie indéfiniment.
  */
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 
 /** Plafonds au-delà desquels les entrées les plus anciennes sont supprimées. */
 const MAX_CACHE_ENTRIES = 1200;
